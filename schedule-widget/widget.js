@@ -240,7 +240,13 @@ function nextPanel(stack, cur, rest, after, warn, now) {
     txt(panel, `+ ещё ${rest.length - max}`, Font.mediumRoundedSystemFont(10), COLORS.dim);
   }
   panel.addSpacer();
-  if (warn) txt(panel, warn, Font.mediumRoundedSystemFont(8), COLORS.accent, 2);
+  if (warn) {
+    txt(panel, warn, Font.mediumRoundedSystemFont(8), COLORS.accent, 2);
+  } else if (rest.length && rest.length <= 2 && after) {
+    // Fill the free space with a peek at the next school day.
+    txt(panel, `${dayLabel(after.day, now)} с ${after.start} · ${icon(after.subject)} ${short(after.subject)}`,
+      Font.mediumRoundedSystemFont(9), COLORS.dim, 1, 0.8);
+  }
 }
 
 function dayList(w, day, lessons, now, maxRows) {
