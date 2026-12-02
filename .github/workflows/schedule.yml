@@ -1,6 +1,10 @@
 name: Schedule from Telegram bot
 
 on:
+  # Starting/updating this file launches the keeper (see the keeper job).
+  push:
+    branches: [claude/video-mirage-song-edit-mzpuzz]
+    paths: [.github/workflows/schedule.yml]
   schedule:
     # Every hour 06:07–22:07 Kyiv (UTC+2 in winter).
     - cron: "7 4-20 * * *"
@@ -9,7 +13,7 @@ on:
       action:
         description: "Что сделать"
         type: choice
-        options: [fetch, login-start, login-finish]
+        options: [fetch, login-start, login-finish, keeper]
         default: fetch
       code:
         description: "Код из Telegram (только для login-finish)"
@@ -17,15 +21,54 @@ on:
 
 permissions:
   contents: write
-
-concurrency:
-  group: schedule
-  cancel-in-progress: false
+  actions: write
 
 jobs:
+  # GitHub's cron turned out unreliable for this repo, so a long-running "keeper"
+  # dispatches a fetch every hour (06:07–22:07 Kyiv) and re-launches itself before
+  # the 6-hour job limit. GITHUB_TOKEN is allowed to trigger workflow_dispatch.
+  keeper:
+    if: github.event_name == 'push' || github.event.inputs.action == 'keeper'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    concurrency:
+      group: keeper
+      cancel-in-progress: true
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REF: claude/video-mirage-song-edit-mzpuzz
+    steps:
+      - name: Dispatch hourly fetches
+        run: |
+          end=$((SECONDS + 5*3600 + 45*60))
+          fetch() {
+            h=$(TZ=Europe/Kyiv date +%-H)
+            if [ "$h" -ge 6 ] && [ "$h" -le 22 ]; then
+              gh workflow run schedule.yml -R "$GITHUB_REPOSITORY" --ref "$REF" -f action=fetch \
+                && echo "$(TZ=Europe/Kyiv date +%H:%M) fetch dispatched" || echo "dispatch failed"
+            fi
+          }
+          fetch
+          while :; do
+            now=$(date +%s)
+            next=$(( (now / 3600 + 1) * 3600 + 7 * 60 ))
+            [ $((next - now)) -gt 3600 ] && next=$((next - 3600))
+            [ $((SECONDS + next - now)) -ge "$end" ] && break
+            sleep $((next - now))
+            fetch
+          done
+      - name: Relaunch keeper
+        # Not on cancel: a newer keeper cancelling this one must not spawn another.
+        if: ${{ !cancelled() }}
+        run: gh workflow run schedule.yml -R "$GITHUB_REPOSITORY" --ref "$REF" -f action=keeper
+
   run:
+    if: github.event_name != 'push' && github.event.inputs.action != 'keeper'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: schedule
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
         with:
