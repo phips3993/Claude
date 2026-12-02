@@ -125,7 +125,11 @@ async def login_start():
     sent = await c.send_code_request(os.environ["TG_PHONE"])
     save_enc(PENDING_FILE, {"session": c.session.save(), "hash": sent.phone_code_hash})
     await c.disconnect()
-    print("Code sent to your Telegram app. Now run the workflow with action=login-finish.")
+    # Where the code went (app / SMS / e-mail...), without any secret values.
+    where = type(sent.type).__name__.replace("SentCodeType", "")
+    nxt = type(sent.next_type).__name__.replace("CodeType", "") if sent.next_type else "-"
+    (DATA_DIR / "login_hint.txt").write_text(f"code sent via: {where}; next option: {nxt}\n")
+    print(f"Code sent via {where} (next option: {nxt}). Now run the workflow with action=login-finish.")
 
 
 async def login_finish(code: str):
