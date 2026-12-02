@@ -28,6 +28,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The fetcher and widget code live on this branch.
+          ref: claude/friendly-bohr-fufssd
 
       - name: Check out data branch
         run: |
