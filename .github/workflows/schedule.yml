@@ -2,8 +2,8 @@ name: Schedule from Telegram bot
 
 on:
   schedule:
-    # Every hour 06:05–21:05 Kyiv (UTC+2 in winter).
-    - cron: "5 4-19 * * *"
+    # Every hour 06:07–22:07 Kyiv (UTC+2 in winter).
+    - cron: "7 4-20 * * *"
   workflow_dispatch:
     inputs:
       action:
