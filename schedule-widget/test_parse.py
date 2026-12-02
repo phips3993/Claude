@@ -53,7 +53,8 @@ from pathlib import Path
 import fetch_schedule as fs
 
 tmp = Path(tempfile.mkdtemp())
-fs.DATA_DIR, fs.SCHEDULE_FILE = tmp, tmp / "schedule.json"
+fs.DATA_DIR, fs.SCHEDULE_FILE, fs.SESSION_FILE = tmp, tmp / "schedule.json", tmp / "session.enc"
+fs.SESSION_FILE.write_text("x")
 
 async def good():
     return [SAMPLE], [], None
