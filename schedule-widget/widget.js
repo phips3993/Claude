@@ -90,6 +90,24 @@ function upcoming(data, now) {
   return out;
 }
 
+function hhmm(iso) {
+  const d = new Date(iso);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${p(d.getDate())}.${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+// Bot sometimes breaks: say so, but keep showing the last known schedule.
+function warning(data, now) {
+  const st = data.status || {};
+  if (st.ok === false) return `⚠️ ${st.error || "бот не отвечает"} · данные от ${st.last_ok ? hhmm(st.last_ok) : "—"}`;
+  const checked = st.checked || data.updated;
+  if (checked) {
+    const h = Math.floor((now - new Date(checked)) / 3600000);
+    if (h >= 3) return `⚠️ не обновлялось ${h} ч`;
+  }
+  return null;
+}
+
 const roomText = (r) => (r ? (/^[\dА-ЯA-Z]/i.test(r) ? `каб. ${r}` : r) : "");
 
 // ---------------------------------------------------------------- ui helpers
@@ -146,6 +164,10 @@ function mainLesson(col, cur, now, compact) {
     pills.addSpacer(4);
     pill(pills, "заміна", COLORS.replace);
   }
+  if (cur.predicted) {
+    pills.addSpacer(4);
+    pill(pills, "≈ примерно", COLORS.pill);
+  }
 
   col.addSpacer();
   txt(col, `${cur.start} – ${cur.end}`, Font.boldRoundedSystemFont(compact ? 22 : 28), COLORS.text);
@@ -155,7 +177,7 @@ function mainLesson(col, cur, now, compact) {
   txt(col, `${cur.n} пара · ${tail}`, Font.semiboldRoundedSystemFont(compact ? 11 : 13), COLORS.accent);
 }
 
-function nextPanel(stack, rest) {
+function nextPanel(stack, rest, warn) {
   const panel = stack.addStack();
   panel.layoutVertically();
   panel.backgroundColor = COLORS.panel;
@@ -178,6 +200,7 @@ function nextPanel(stack, rest) {
     txt(panel, meta + (l.replacement ? " · заміна" : ""), Font.mediumRoundedSystemFont(10), COLORS.dim);
   });
   panel.addSpacer();
+  if (warn) txt(panel, warn, Font.mediumRoundedSystemFont(8), COLORS.accent, 2);
 }
 
 // ---------------------------------------------------------------- widget
@@ -195,13 +218,14 @@ async function build() {
     return w;
   }
 
-  const list = upcoming(data, now);
+  const warn = warning(data, now);
+  const list = upcoming(data, now).map((l) => ({ ...l, predicted: !!(data.days[l.day] || {}).predicted }));
   const cur = list[0];
   if (!cur) {
     txt(w, "ПАР НЕТ", Font.heavySystemFont(10), COLORS.dim);
     w.addSpacer();
     txt(w, "Отдыхай 😌", Font.boldRoundedSystemFont(22), COLORS.text);
-    txt(w, "Расписание появится, когда бот его выдаст", Font.systemFont(11), COLORS.dim, 2);
+    txt(w, warn || "Расписание появится, когда бот его выдаст", Font.systemFont(11), warn ? COLORS.accent : COLORS.dim, 2);
     w.refreshAfterDate = new Date(Date.now() + 60 * 60 * 1000);
     return w;
   }
@@ -209,13 +233,14 @@ async function build() {
 
   if (family === "small") {
     mainLesson(w, cur, now, true);
+    if (warn) txt(w, warn, Font.mediumRoundedSystemFont(8), COLORS.accent, 2);
   } else {
     const row = w.addStack();
     const left = row.addStack();
     left.layoutVertically();
     mainLesson(left, cur, now, false);
     row.addSpacer();
-    nextPanel(row, rest);
+    nextPanel(row, rest, warn);
     if (family === "large") {
       w.addSpacer(10);
       if (cur.teacher) txt(w, `👤 ${cur.teacher}`, Font.mediumRoundedSystemFont(12), COLORS.dim);

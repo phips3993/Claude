@@ -46,3 +46,31 @@ l3 = days["2026-12-07"]["lessons"][1]
 assert l3["replacement"] and l3["subject"] == "Історія України", l3
 assert len(days["2026-12-07"]["lessons"]) == 3
 print("ok")
+
+# --- outage handling: keep old data, predict missing days, report status
+import asyncio, json, os, tempfile, datetime as dt
+from pathlib import Path
+import fetch_schedule as fs
+
+tmp = Path(tempfile.mkdtemp())
+fs.DATA_DIR, fs.SCHEDULE_FILE = tmp, tmp / "schedule.json"
+
+async def good():
+    return [SAMPLE], [], None
+fs.ask_bot = good
+asyncio.run(fs.fetch())
+d = json.loads(fs.SCHEDULE_FILE.read_text())
+assert d["status"]["ok"] and len(d["days"]["2026-12-07"]["lessons"]) == 3
+
+async def down():
+    return [], [], "бот не отвечает"
+fs.ask_bot = down
+asyncio.run(fs.fetch())
+d = json.loads(fs.SCHEDULE_FILE.read_text())
+assert not d["status"]["ok"] and d["status"]["error"] == "бот не отвечает"
+assert len(d["days"]["2026-12-07"]["lessons"]) == 3, "old data must survive an outage"
+
+# prediction: same weekday 7 days later is filled from 2026-12-07
+guess = fs.predict(d["days"], "2026-12-14")
+assert guess["predicted"] and guess["from"] == "2026-12-07" and len(guess["lessons"]) == 3
+print("outage ok")

@@ -148,63 +148,131 @@ async def login_finish(code: str):
     print(f"Logged in as user id {me.id}. Session saved (encrypted).")
 
 
-async def ask(c, text, wait=4.0):
+async def collect(c, after_id, quiet=3.0, limit=25.0):
+    """Wait until the bot stops sending (quiet seconds) or limit runs out; return its messages."""
+    seen, last_change, waited = {}, 0.0, 0.0
+    while waited < limit:
+        await asyncio.sleep(1.0)
+        waited += 1.0
+        msgs = [m async for m in c.iter_messages(BOT, min_id=after_id) if not m.out]
+        state = {m.id: (m.raw_text, m.edit_date) for m in msgs}
+        if state != seen:
+            seen, last_change = state, waited
+            current = msgs
+        elif seen and waited - last_change >= quiet:
+            break
+    return sorted(current, key=lambda m: m.id) if seen else []
+
+
+async def ask(c, text):
     """Send a button text to the bot, click an inline choice if offered, return bot replies."""
     sent = await c.send_message(BOT, text)
-    my_ids = [sent.id]
-    await asyncio.sleep(wait)
-    replies = [m async for m in c.iter_messages(BOT, min_id=sent.id) if not m.out]
+    replies = await collect(c, sent.id)
     for m in replies:
         if not m.buttons:
             continue
         flat = [b for row in m.buttons for b in row]
+        hit = None
         for pat in CHOICE_PATTERNS:
             hit = next((b for b in flat if re.search(pat, b.text or "", re.I)), None)
             if hit:
-                await hit.click()
-                await asyncio.sleep(wait)
-                replies = [r async for r in c.iter_messages(BOT, min_id=sent.id) if not r.out]
                 break
+        if hit:
+            try:
+                await hit.click()
+            except Exception as e:
+                print("button click failed:", e)
+            replies = await collect(c, sent.id)
         break
-    replies.sort(key=lambda m: m.id)
-    return my_ids, replies
+    return sent.id, replies
 
 
-async def fetch():
+def describe(m):
+    buttons = [[b.text for b in row] for row in (m.buttons or [])]
+    return {"text": m.raw_text, "buttons": buttons}
+
+
+def predict(days, day_iso):
+    """Bot down and no data for this day: copy the same weekday 14 days back (same
+    чисельник/знаменник week), else 7 days back. Marked as predicted."""
+    d = dt.date.fromisoformat(day_iso)
+    for back in (14, 7):
+        src = days.get((d - dt.timedelta(days=back)).isoformat())
+        if src and src.get("lessons") and not src.get("predicted"):
+            return {"label": src.get("label", ""), "lessons": [dict(l, replacement=False) for l in src["lessons"]],
+                    "empty": False, "predicted": True, "from": (d - dt.timedelta(days=back)).isoformat()}
+    return None
+
+
+async def ask_bot():
+    """Return (texts, raw, error). error is None when the bot answered."""
     sess = load_enc(SESSION_FILE)["session"]
     c = client(sess)
     await c.connect()
     if not await c.is_user_authorized():
         sys.exit("Session is no longer valid: run login-start / login-finish again.")
-
-    texts, to_delete = [], []
-    for button in DAY_BUTTONS:
-        mine, replies = await ask(c, button)
-        to_delete += mine + [m.id for m in replies]
-        texts += [m.raw_text for m in replies if m.raw_text]
-    # Keep the chat with the bot clean.
+    texts, raw, to_delete, error = [], [], [], None
     try:
-        await c.delete_messages(BOT, to_delete, revoke=True)
-    except Exception as e:  # not fatal
-        print("cleanup failed:", e)
-    await c.disconnect()
+        for button in DAY_BUTTONS:
+            sent_id, replies = await ask(c, button)
+            to_delete += [sent_id] + [m.id for m in replies]
+            raw += [dict(describe(m), asked=button) for m in replies]
+            texts += [m.raw_text for m in replies if m.raw_text]
+            if not replies:
+                error = "бот не отвечает"
+                break
+    except Exception as e:
+        error = f"ошибка Telegram: {type(e).__name__}"
+        print("telegram error:", repr(e))
+    finally:
+        try:
+            await c.delete_messages(BOT, to_delete, revoke=True)  # keep the chat clean
+        except Exception as e:
+            print("cleanup failed:", e)
+        await c.disconnect()
+    return texts, raw, error
 
-    parsed = parse_messages(texts)
-    if not parsed:
-        print("--- raw bot replies ---")
-        print("\n=====\n".join(texts))
-        sys.exit("Could not find any dates in the bot's replies (format changed?).")
 
+async def fetch():
     data = {"days": {}}
     if SCHEDULE_FILE.exists():
         data = json.loads(SCHEDULE_FILE.read_text())
-    data["days"].update(parsed)
-    cutoff = (dt.date.today() - dt.timedelta(days=KEEP_DAYS)).isoformat()
-    data["days"] = {k: v for k, v in sorted(data["days"].items()) if k >= cutoff}
-    data["updated"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes")
-    SCHEDULE_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=1))
+    days = data.setdefault("days", {})
+    now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes")
+
+    texts, raw, error = await ask_bot()
+    (DATA_DIR / "last_raw.json").write_text(json.dumps({"at": now, "replies": raw}, ensure_ascii=False, indent=1))
+    parsed = parse_messages(texts) if not error else {}
+    if not error and not parsed:
+        error = "бот ответил без расписания"
+
     for k, v in parsed.items():
+        # Never wipe a known day with an empty answer unless the bot explicitly said "no lessons".
+        if v["lessons"] or v["empty"] or k not in days:
+            days[k] = v
         print(k, v["label"], [f'{l["n"]}:{l["subject"]}' + (" (заміна)" if l["replacement"] else "") for l in v["lessons"]])
+
+    if error:
+        print("BOT PROBLEM:", error)
+        print("--- raw bot replies ---")
+        print("\n=====\n".join(texts) or "(none)")
+        kyiv_today = (dt.datetime.utcnow() + dt.timedelta(hours=2)).date()
+        for off in (0, 1):
+            k = (kyiv_today + dt.timedelta(days=off)).isoformat()
+            if k not in days and (guess := predict(days, k)):
+                days[k] = guess
+
+    status = data.get("status", {})
+    status.update({"checked": now, "ok": error is None, "error": error})
+    if error is None:
+        status["last_ok"] = now
+    data["status"] = status
+    cutoff = (dt.date.today() - dt.timedelta(days=KEEP_DAYS)).isoformat()
+    data["days"] = {k: v for k, v in sorted(days.items()) if k >= cutoff}
+    data["updated"] = status.get("last_ok", now)
+    SCHEDULE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    SCHEDULE_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=1))
+    # A bot outage is expected sometimes: don't fail the run (no error e-mails), the widget shows it.
 
 
 if __name__ == "__main__":
