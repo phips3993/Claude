@@ -20,6 +20,7 @@ const COLORS = {
 };
 
 const ICONS = [
+  [/іноземн|иностр/i, "🗣️"],
   [/укр.*мов|мова/i, "📝"],
   [/літерат|литерат/i, "📚"],
   [/матем|алгебр|геометр/i, "➗"],
@@ -127,6 +128,25 @@ function roomText(l) {
 
 const short = (s) => (s || "—").replace(/\s*\(.*\)\s*$/, "");
 
+// Compact names for the narrow right panel. Known long subjects first, then generic rules.
+const ABBR = {
+  "безпека життєдіяльності та цивільний захист": "БЖД і ЦЗ",
+  "безпека життєдіяльності": "БЖД",
+};
+function compact(s, max = 23) {
+  let n = short(s).replace(/\s*(за\s+)?професійн\S*\s+спрямуванн\S*/gi, "");
+  const known = ABBR[n.toLowerCase()];
+  if (known) return known;
+  if (n.length <= max) return n;
+  n = n.replace(/Українськ\S*/g, "Укр.").replace(/Іноземн\S*/g, "Іноз.").replace(/Зарубіжн\S*/g, "Заруб.");
+  if (n.length > max && n.includes(":")) n = n.split(":")[0];
+  if (n.length > max) {
+    // Shorten long words after the first one: "економічної" -> "екон."
+    n = n.split(" ").map((w, i) => (i && w.length > 7 ? w.slice(0, 4) + "." : w)).join(" ");
+  }
+  return n;
+}
+
 function inText(ms) {
   const m = Math.max(1, Math.round(ms / 60000));
   if (m < 60) return `${m} мин`;
@@ -230,7 +250,7 @@ function nextPanel(stack, cur, rest, after, warn, now) {
     if (after) {
       panel.addSpacer(3);
       txt(panel, `${dayLabel(after.day, now)} с ${after.start}`, Font.mediumRoundedSystemFont(10), COLORS.dim);
-      txt(panel, `${icon(after.subject)} ${short(after.subject)}`, Font.mediumRoundedSystemFont(10), COLORS.dim);
+      txt(panel, `${icon(after.subject)} ${compact(after.subject)}`, Font.mediumRoundedSystemFont(10), COLORS.dim, 1, 0.7);
     }
   }
   rest.slice(0, max).forEach((l, i) => {
@@ -238,7 +258,7 @@ function nextPanel(stack, cur, rest, after, warn, now) {
     const r = panel.addStack();
     r.centerAlignContent();
     txt(r, `${icon(l.subject)} `, Font.systemFont(11), COLORS.text);
-    txt(r, short(l.subject), Font.boldRoundedSystemFont(12), l.replacement ? COLORS.replace : COLORS.text, 1, 0.6);
+    txt(r, compact(l.subject), Font.boldRoundedSystemFont(12), l.replacement ? COLORS.replace : COLORS.text, 1, 0.7);
     const meta = [`${l.start}–${l.end}`, roomText(l)].filter(Boolean).join(" · ");
     txt(panel, meta, Font.mediumRoundedSystemFont(10), COLORS.dim);
   });
@@ -251,8 +271,9 @@ function nextPanel(stack, cur, rest, after, warn, now) {
     txt(panel, warn, Font.mediumRoundedSystemFont(8), COLORS.accent, 2);
   } else if (rest.length && rest.length <= 2 && after) {
     // Fill the free space with a peek at the next school day.
-    txt(panel, `${dayLabel(after.day, now)} с ${after.start} · ${icon(after.subject)} ${short(after.subject)}`,
-      Font.mediumRoundedSystemFont(9), COLORS.dim, 1, 0.8);
+    // Two short lines instead of one long cut-off line.
+    txt(panel, `${dayLabel(after.day, now)} с ${after.start}`, Font.mediumRoundedSystemFont(9), COLORS.dim);
+    txt(panel, `${icon(after.subject)} ${compact(after.subject)}`, Font.semiboldRoundedSystemFont(10), COLORS.dim, 1, 0.7);
   }
 }
 
