@@ -1,7 +1,7 @@
 // Виджет «Следующая пара» для Scriptable.
 // Расписание берётся из schedule.json, который GitHub Actions собирает из бота @DACTE_SCS_Bot.
 
-const DATA_URL = "https://raw.githubusercontent.com/phips3993/claude/schedule-data/schedule.json";
+const DATA_URL = "https://raw.githubusercontent.com/phips3993/Claude/schedule-data/schedule.json";
 const CACHE = "schedule-widget.json";
 
 const COLORS = {
