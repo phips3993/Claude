@@ -1,0 +1,77 @@
+name: Schedule from Telegram bot
+
+on:
+  schedule:
+    # Every hour 06:05–21:05 Kyiv (UTC+2 in winter).
+    - cron: "5 4-19 * * *"
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Что сделать"
+        type: choice
+        options: [fetch, login-start, login-finish]
+        default: fetch
+      code:
+        description: "Код из Telegram (только для login-finish)"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: schedule
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The fetcher and widget code live on this branch.
+          ref: claude/friendly-bohr-fufssd
+
+      - name: Check out data branch
+        run: |
+          git config user.name "schedule-bot"
+          git config user.email "schedule-bot@users.noreply.github.com"
+          if git fetch origin schedule-data; then
+            git worktree add data FETCH_HEAD
+            git -C data checkout -B schedule-data
+          else
+            git worktree add --detach data
+            git -C data checkout --orphan schedule-data
+            git -C data rm -rfq .
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install telethon cryptography
+
+      - name: Run
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          TG_PHONE: ${{ secrets.TG_PHONE }}
+          TG_2FA: ${{ secrets.TG_2FA }}
+          SESSION_KEY: ${{ secrets.SESSION_KEY }}
+          ACTION: ${{ github.event.inputs.action || 'fetch' }}
+          CODE: ${{ github.event.inputs.code }}
+          DATA_DIR: data
+        run: |
+          if [ -n "$CODE" ]; then echo "::add-mask::$CODE"; fi
+          python schedule-widget/fetch_schedule.py "$ACTION" "$CODE"
+
+      - name: Save data
+        if: always()
+        run: |
+          cd data
+          git add -A
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -qm "schedule: $ACTION $(date -u +%FT%H:%MZ)"
+          git push origin schedule-data
+        env:
+          ACTION: ${{ github.event.inputs.action || 'fetch' }}
