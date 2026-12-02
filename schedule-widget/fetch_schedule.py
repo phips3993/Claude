@@ -234,6 +234,9 @@ async def ask_bot():
 
 
 async def fetch():
+    if not SESSION_FILE.exists():
+        print("Not logged in yet: run the workflow with action=login-start, then login-finish.")
+        return
     data = {"days": {}}
     if SCHEDULE_FILE.exists():
         data = json.loads(SCHEDULE_FILE.read_text())
