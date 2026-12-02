@@ -104,6 +104,9 @@ def merge_replacements(lessons):
     """A replacement for pair N overrides the regular lesson for pair N."""
     by_n = {}
     for l in sorted(lessons, key=lambda x: (x["n"], x["replacement"])):
+        old = by_n.get(l["n"])
+        if l["replacement"] and old and not old["replacement"]:
+            l = dict(l, instead=old["subject"])  # keep what was replaced
         by_n[l["n"]] = l  # replacement sorts last, so it wins
     return [by_n[n] for n in sorted(by_n)]
 
@@ -172,8 +175,11 @@ async def ask(c, text):
     """Send a button text to the bot, click an inline choice if offered, return bot replies."""
     sent = await c.send_message(BOT, text)
     replies = await collect(c, sent.id)
+    from telethon.tl.types import ReplyInlineMarkup
+
     for m in replies:
-        if not m.buttons:
+        # Only inline buttons are choices; the reply keyboard is the bot's main menu.
+        if not m.buttons or not isinstance(m.reply_markup, ReplyInlineMarkup):
             continue
         flat = [b for row in m.buttons for b in row]
         hit = None

@@ -243,6 +243,7 @@ async function build() {
     nextPanel(row, rest, warn);
     if (family === "large") {
       w.addSpacer(10);
+      if (cur.instead) txt(w, `🔄 замість: ${cur.instead}`, Font.mediumRoundedSystemFont(12), COLORS.replace);
       if (cur.teacher) txt(w, `👤 ${cur.teacher}`, Font.mediumRoundedSystemFont(12), COLORS.dim);
       const label = data.days[cur.day] && data.days[cur.day].label;
       if (label) txt(w, `📅 ${label}`, Font.mediumRoundedSystemFont(12), COLORS.dim);

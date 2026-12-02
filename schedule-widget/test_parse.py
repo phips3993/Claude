@@ -75,3 +75,9 @@ assert len(d["days"]["2026-12-07"]["lessons"]) == 3, "old data must survive an o
 guess = fs.predict(d["days"], "2026-12-14")
 assert guess["predicted"] and guess["from"] == "2026-12-07" and len(guess["lessons"]) == 3
 print("outage ok")
+
+# real replacement format from the bot (2026-12-02)
+REAL = "📅 02.12.2026 (Середа, Знаменник)\n📋 РОЗКЛАД ЗАНЯТЬ 📋\n1⃣ Пара (8:00:00 - 9:20:00)\n👥 Група: K9-25-1\n📖 Предмет: Інформатика\n👤 Викладач: Турчак А.Б.\n🚪 Кабінет: 408\n\n🔄 ЗАМІНИ ЗАНЯТЬ 🔄\n1⃣ Пара (8:00:00 - 9:20:00)\n👥 Група: K9-25-1\n📖 Предмет: Українська мова\n👤 Викладач: Коваленко В.І.\n🚪 Кабінет:"
+l = parse_messages([REAL])["2026-12-02"]["lessons"]
+assert len(l) == 1 and l[0]["replacement"] and l[0]["instead"] == "Інформатика" and l[0]["room"] == "", l
+print("real ok")
