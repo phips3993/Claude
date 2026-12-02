@@ -56,10 +56,10 @@ def load_enc(path: Path):
 HEADER_RE = re.compile(r"(\d{2})\.(\d{2})\.(\d{4})\s*\(([^)]*)\)")
 PAIR_RE = re.compile(r"(\d+)\D{0,6}Пара\s*\((\d{1,2}:\d{2})(?::\d{2})?\s*[-–]\s*(\d{1,2}:\d{2})(?::\d{2})?\)", re.I)
 FIELD_RE = {
-    "group": re.compile(r"Груп[аи]\s*:\s*(.+)", re.I),
-    "subject": re.compile(r"(?:Предмет|Дисципліна)\s*:\s*(.+)", re.I),
-    "teacher": re.compile(r"Викладач\s*:\s*(.+)", re.I),
-    "room": re.compile(r"(?:Кабінет|Аудиторія)\s*:\s*(.+)", re.I),
+    "group": re.compile(r"Груп[аи][ \t]*:[ \t]*(.*)", re.I),
+    "subject": re.compile(r"(?:Предмет|Дисципліна)[ \t]*:[ \t]*(.*)", re.I),
+    "teacher": re.compile(r"Викладач[ \t]*:[ \t]*(.*)", re.I),
+    "room": re.compile(r"(?:Кабінет|Аудиторія)[ \t]*:[ \t]*(.*)", re.I),
 }
 REPLACE_RE = re.compile(r"ЗАМІН|ЗАМЕН", re.I)
 NONE_RE = re.compile(r"(немає|відсутн|нема)\S*\s+(пар|занять|замін)", re.I)
