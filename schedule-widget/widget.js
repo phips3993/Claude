@@ -1,7 +1,11 @@
 // Виджет «Следующая пара» для Scriptable.
 // Расписание берётся из schedule.json, который GitHub Actions собирает из бота @DACTE_SCS_Bot.
 
-const DATA_URL = "https://raw.githubusercontent.com/phips3993/Claude/schedule-data/schedule.json";
+// GitHub API serves the file without the 5-minute raw CDN cache; raw is the fallback.
+const DATA_URLS = [
+  "https://api.github.com/repos/phips3993/Claude/contents/schedule.json?ref=schedule-data",
+  "https://raw.githubusercontent.com/phips3993/Claude/schedule-data/schedule.json",
+];
 const CACHE = "schedule-widget.json";
 
 const COLORS = {
@@ -41,15 +45,18 @@ const icon = (s) => (ICONS.find(([rx]) => rx.test(s || "")) || [0, "📖"])[1];
 async function loadData() {
   const fm = FileManager.local();
   const path = fm.joinPath(fm.documentsDirectory(), CACHE);
-  try {
-    const req = new Request(DATA_URL + "?t=" + Date.now());
-    req.timeoutInterval = 10;
-    const data = await req.loadJSON();
-    if (data && data.days) {
-      fm.writeString(path, JSON.stringify(data));
-      return data;
-    }
-  } catch (e) {}
+  for (const url of DATA_URLS) {
+    try {
+      const req = new Request(url);
+      req.timeoutInterval = 10;
+      req.headers = { Accept: "application/vnd.github.raw", "Cache-Control": "no-cache" };
+      const data = await req.loadJSON();
+      if (data && data.days) {
+        fm.writeString(path, JSON.stringify(data));
+        return data;
+      }
+    } catch (e) {}
+  }
   if (fm.fileExists(path)) return JSON.parse(fm.readString(path));
   return null;
 }
