@@ -1,0 +1,83 @@
+{
+ "days": {
+  "2026-12-02": {
+   "label": "Середа, Знаменник",
+   "lessons": [
+    {
+     "n": 1,
+     "start": "08:00",
+     "end": "09:20",
+     "replacement": true,
+     "group": "K9-25-1",
+     "subject": "Українська мова",
+     "teacher": "Коваленко В.І.",
+     "room": ""
+    },
+    {
+     "n": 2,
+     "start": "09:30",
+     "end": "10:50",
+     "replacement": false,
+     "group": "K9-25-1",
+     "subject": "Історія: Україна і світ",
+     "teacher": "Швайко Т.Ю.",
+     "room": "415"
+    },
+    {
+     "n": 3,
+     "start": "11:10",
+     "end": "12:30",
+     "replacement": true,
+     "group": "K9-25-1",
+     "subject": "Українська література",
+     "teacher": "Коваленко В.І.",
+     "room": ""
+    }
+   ],
+   "empty": false
+  },
+  "2026-12-03": {
+   "label": "Четвер, Знаменник",
+   "lessons": [
+    {
+     "n": 1,
+     "start": "08:00",
+     "end": "09:20",
+     "replacement": false,
+     "group": "K9-25-1",
+     "subject": "Теорія держави і права",
+     "teacher": "Бадак М.С.",
+     "room": "417"
+    },
+    {
+     "n": 2,
+     "start": "09:30",
+     "end": "10:50",
+     "replacement": false,
+     "group": "K9-25-1",
+     "subject": "Конфліктологія",
+     "teacher": "Дирда В.О.",
+     "room": "222"
+    },
+    {
+     "n": 3,
+     "start": "11:10",
+     "end": "12:30",
+     "replacement": false,
+     "group": "K9-25-1",
+     "subject": "Історія: Україна і світ",
+     "teacher": "Швайко Т.Ю.",
+     "room": "415"
+    }
+   ],
+   "empty": false
+  }
+ },
+ "status": {
+  "checked": "2026-12-02T01:01+00:00",
+  "ok": true,
+  "error": null,
+  "last_ok": "2026-12-02T01:01+00:00"
+ },
+ "updated": "2026-12-02T01:01+00:00"
+}
