@@ -208,7 +208,7 @@ function nextPanel(stack, cur, rest, after, warn, now) {
   panel.backgroundColor = COLORS.panel;
   panel.cornerRadius = 14;
   panel.setPadding(9, 10, 9, 10);
-  panel.size = new Size(142, 0);
+  panel.size = new Size(154, 0);
 
   const head = panel.addStack();
   txt(head, "ДАЛЬШЕ", Font.heavySystemFont(10), COLORS.dim);
@@ -231,7 +231,7 @@ function nextPanel(stack, cur, rest, after, warn, now) {
     const r = panel.addStack();
     r.centerAlignContent();
     txt(r, `${icon(l.subject)} `, Font.systemFont(11), COLORS.text);
-    txt(r, short(l.subject), Font.boldRoundedSystemFont(12), l.replacement ? COLORS.replace : COLORS.text, 1, 0.75);
+    txt(r, short(l.subject), Font.boldRoundedSystemFont(12), l.replacement ? COLORS.replace : COLORS.text, 1, 0.6);
     const meta = [`${l.start}–${l.end}`, roomText(l)].filter(Boolean).join(" · ");
     txt(panel, meta, Font.mediumRoundedSystemFont(10), COLORS.dim);
   });
