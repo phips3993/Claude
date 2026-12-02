@@ -106,7 +106,7 @@ def merge_replacements(lessons):
     for l in sorted(lessons, key=lambda x: (x["n"], x["replacement"])):
         old = by_n.get(l["n"])
         if l["replacement"] and old and not old["replacement"]:
-            l = dict(l, instead=old["subject"])  # keep what was replaced
+            l = dict(l, instead=old["subject"], room_planned=old["room"])  # keep what was replaced
         by_n[l["n"]] = l  # replacement sorts last, so it wins
     return [by_n[n] for n in sorted(by_n)]
 

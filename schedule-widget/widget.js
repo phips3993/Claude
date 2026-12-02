@@ -103,20 +103,37 @@ function warning(data, now) {
   const checked = st.checked || data.updated;
   if (checked) {
     const h = Math.floor((now - new Date(checked)) / 3600000);
-    if (h >= 3) return `⚠️ не обновлялось ${h} ч`;
+    // Updates run hourly 06–21, so a night-time gap is normal.
+    const day = now.getHours() >= 7 && now.getHours() <= 22;
+    if (h >= (day ? 3 : 11)) return `⚠️ не обновлялось ${h} ч`;
   }
   return null;
 }
 
-const roomText = (r) => (r ? (/^[\dА-ЯA-Z]/i.test(r) ? `каб. ${r}` : r) : "");
+// The bot leaves the room empty for replacements: fall back to the room from the
+// regular schedule, marked with "?" since it may differ.
+function roomText(l) {
+  if (l.room) return `каб. ${l.room}`;
+  if (l.room_planned) return `каб. ${l.room_planned}?`;
+  return l.replacement ? "каб. ?" : "";
+}
+
+const short = (s) => (s || "—").replace(/\s*\(.*\)\s*$/, "");
+
+function inText(ms) {
+  const m = Math.max(1, Math.round(ms / 60000));
+  if (m < 60) return `${m} мин`;
+  const h = Math.floor(m / 60), r = m % 60;
+  return r ? `${h} ч ${r} мин` : `${h} ч`;
+}
 
 // ---------------------------------------------------------------- ui helpers
-function txt(stack, s, font, color, lines = 1) {
+function txt(stack, s, font, color, lines = 1, scale = 0.6) {
   const t = stack.addText(s);
   t.font = font;
   t.textColor = color;
   t.lineLimit = lines;
-  t.minimumScaleFactor = 0.6;
+  t.minimumScaleFactor = scale;
   return t;
 }
 
@@ -133,74 +150,118 @@ function pill(stack, s, color) {
   const p = stack.addStack();
   p.backgroundColor = color || COLORS.pill;
   p.cornerRadius = 6;
-  p.setPadding(2, 7, 2, 7);
+  p.setPadding(2, 6, 2, 6);
   txt(p, s, Font.semiboldRoundedSystemFont(10), COLORS.text);
+}
+
+function iconBox(stack, subject, size) {
+  const box = stack.addStack();
+  box.size = new Size(size, size);
+  box.cornerRadius = size / 4;
+  box.backgroundColor = COLORS.panel;
+  box.centerAlignContent();
+  box.addSpacer();
+  txt(box, icon(subject), Font.systemFont(Math.round(size * 0.55)), COLORS.text);
+  box.addSpacer();
 }
 
 function mainLesson(col, cur, now, compact) {
   const ongoing = cur.startD <= now;
-  txt(col, ongoing ? "СЕЙЧАС ИДЁТ" : "СЛЕДУЮЩАЯ ПАРА", Font.heavySystemFont(10), COLORS.dim);
-  col.addSpacer(6);
+  const top = col.addStack();
+  txt(top, ongoing ? "СЕЙЧАС ИДЁТ" : compact ? "ДАЛЕЕ" : "СЛЕДУЮЩАЯ ПАРА", Font.heavySystemFont(10), COLORS.dim);
+  if (cur.replacement || cur.predicted) {
+    top.addSpacer(6);
+    txt(top, cur.replacement ? "🔄 ЗАМІНА" : "≈ ПРИМЕРНО", Font.heavySystemFont(10), cur.replacement ? COLORS.replace : COLORS.accent);
+  }
+  col.addSpacer(compact ? 5 : 7);
 
   const row = col.addStack();
   row.centerAlignContent();
-  const box = row.addStack();
-  box.size = new Size(compact ? 34 : 40, compact ? 34 : 40);
-  box.cornerRadius = 10;
-  box.backgroundColor = COLORS.panel;
-  box.centerAlignContent();
-  box.addSpacer();
-  txt(box, icon(cur.subject), Font.systemFont(compact ? 18 : 22), COLORS.text);
-  box.addSpacer();
+  iconBox(row, cur.subject, compact ? 32 : 40);
   row.addSpacer(8);
 
   const info = row.addStack();
   info.layoutVertically();
-  txt(info, cur.subject || "—", Font.boldRoundedSystemFont(compact ? 13 : 15), COLORS.text, 2);
+  const name = short(cur.subject);
+  const long = name.length > 16;
+  txt(info, name, Font.boldRoundedSystemFont(compact ? 13 : 15), COLORS.text, long ? 2 : 1, 0.75);
   info.addSpacer(3);
-  const pills = info.addStack();
-  if (cur.room) pill(pills, roomText(cur.room));
-  if (cur.replacement) {
-    pills.addSpacer(4);
-    pill(pills, "заміна", COLORS.replace);
-  }
-  if (cur.predicted) {
-    pills.addSpacer(4);
-    pill(pills, "≈ примерно", COLORS.pill);
+  const room = roomText(cur);
+  if (room) pill(info, room, cur.replacement ? COLORS.replace : COLORS.pill);
+  if (!compact && !long && cur.teacher) {
+    info.addSpacer(3);
+    txt(info, cur.teacher, Font.mediumRoundedSystemFont(11), COLORS.dim);
   }
 
   col.addSpacer();
-  txt(col, `${cur.start} – ${cur.end}`, Font.boldRoundedSystemFont(compact ? 22 : 28), COLORS.text);
-  const tail = ongoing
-    ? `ещё ${Math.max(1, Math.round((cur.endD - now) / 60000))} мин`
-    : dayLabel(cur.day, now);
+  txt(col, `${cur.start} – ${cur.end}`, Font.boldRoundedSystemFont(compact ? 20 : 28), COLORS.text, 1, 0.6);
+  let tail;
+  if (ongoing) tail = `ещё ${inText(cur.endD - now)}`;
+  else if (cur.startD - now < 3 * 3600000) tail = `через ${inText(cur.startD - now)}`;
+  else tail = dayLabel(cur.day, now);
   txt(col, `${cur.n} пара · ${tail}`, Font.semiboldRoundedSystemFont(compact ? 11 : 13), COLORS.accent);
 }
 
-function nextPanel(stack, rest, warn) {
+function nextPanel(stack, cur, rest, after, warn, now) {
   const panel = stack.addStack();
   panel.layoutVertically();
   panel.backgroundColor = COLORS.panel;
   panel.cornerRadius = 14;
-  panel.setPadding(10, 10, 10, 10);
-  panel.size = new Size(150, 0);
+  panel.setPadding(9, 10, 9, 10);
+  panel.size = new Size(142, 0);
 
-  txt(panel, "ДАЛЬШЕ", Font.heavySystemFont(10), COLORS.dim);
+  const head = panel.addStack();
+  txt(head, "ДАЛЬШЕ", Font.heavySystemFont(10), COLORS.dim);
+  head.addSpacer();
+  const last = rest.length ? rest[rest.length - 1] : cur;
+  txt(head, `до ${last.end}`, Font.heavySystemFont(10), COLORS.accent);
   panel.addSpacer(5);
+
+  const max = warn ? 2 : 3;
   if (!rest.length) {
-    txt(panel, "Больше пар нет 🎉", Font.semiboldRoundedSystemFont(12), COLORS.text);
+    txt(panel, "Больше пар нет 🎉", Font.boldRoundedSystemFont(12), COLORS.text);
+    if (after) {
+      panel.addSpacer(3);
+      txt(panel, `${dayLabel(after.day, now)} с ${after.start}`, Font.mediumRoundedSystemFont(10), COLORS.dim);
+      txt(panel, `${icon(after.subject)} ${short(after.subject)}`, Font.mediumRoundedSystemFont(10), COLORS.dim);
+    }
   }
-  rest.slice(0, 3).forEach((l, i) => {
+  rest.slice(0, max).forEach((l, i) => {
     if (i) panel.addSpacer(5);
     const r = panel.addStack();
     r.centerAlignContent();
     txt(r, `${icon(l.subject)} `, Font.systemFont(11), COLORS.text);
-    txt(r, l.subject, Font.boldRoundedSystemFont(12), l.replacement ? COLORS.replace : COLORS.text);
-    const meta = [l.start, roomText(l.room)].filter(Boolean).join(" · ");
-    txt(panel, meta + (l.replacement ? " · заміна" : ""), Font.mediumRoundedSystemFont(10), COLORS.dim);
+    txt(r, short(l.subject), Font.boldRoundedSystemFont(12), l.replacement ? COLORS.replace : COLORS.text, 1, 0.75);
+    const meta = [`${l.start}–${l.end}`, roomText(l)].filter(Boolean).join(" · ");
+    txt(panel, meta, Font.mediumRoundedSystemFont(10), COLORS.dim);
   });
+  if (rest.length > max) {
+    panel.addSpacer(3);
+    txt(panel, `+ ещё ${rest.length - max}`, Font.mediumRoundedSystemFont(10), COLORS.dim);
+  }
   panel.addSpacer();
   if (warn) txt(panel, warn, Font.mediumRoundedSystemFont(8), COLORS.accent, 2);
+}
+
+function dayList(w, day, lessons, now, maxRows) {
+  txt(w, `📅 ${dayLabel(day, now).toUpperCase()}`, Font.heavySystemFont(10), COLORS.dim);
+  w.addSpacer(6);
+  for (const l of lessons.slice(0, maxRows)) {
+    const past = at(day, l.end) <= now;
+    const color = past ? COLORS.dim : COLORS.text;
+    const r = w.addStack();
+    r.centerAlignContent();
+    r.spacing = 8;
+    const t = r.addStack();
+    t.size = new Size(82, 0);
+    txt(t, `${l.start}–${l.end}`, Font.semiboldRoundedSystemFont(12), past ? COLORS.dim : COLORS.accent);
+    const c = r.addStack();
+    c.layoutVertically();
+    txt(c, `${icon(l.subject)} ${l.subject}`, Font.boldRoundedSystemFont(12), l.replacement && !past ? COLORS.replace : color, 1, 0.7);
+    const meta = [roomText(l), l.teacher, l.instead ? `замість: ${short(l.instead)}` : ""].filter(Boolean).join(" · ");
+    if (meta) txt(c, meta, Font.mediumRoundedSystemFont(10), COLORS.dim, 1, 0.7);
+    w.addSpacer(6);
+  }
 }
 
 // ---------------------------------------------------------------- widget
@@ -209,12 +270,14 @@ async function build() {
   background(w);
   const family = config.widgetFamily || "medium";
   w.setPadding(14, 16, 14, 14);
+  w.url = "tg://resolve?domain=DACTE_SCS_Bot";
   const now = new Date();
   const data = await loadData();
 
   if (!data) {
     txt(w, "Нет данных", Font.boldRoundedSystemFont(16), COLORS.text);
-    txt(w, "Проверь интернет или GitHub Actions", Font.systemFont(11), COLORS.dim, 2);
+    txt(w, "Нет интернета и сохранённого расписания", Font.systemFont(11), COLORS.dim, 2);
+    w.refreshAfterDate = new Date(Date.now() + 15 * 60000);
     return w;
   }
 
@@ -224,12 +287,14 @@ async function build() {
   if (!cur) {
     txt(w, "ПАР НЕТ", Font.heavySystemFont(10), COLORS.dim);
     w.addSpacer();
-    txt(w, "Отдыхай 😌", Font.boldRoundedSystemFont(22), COLORS.text);
-    txt(w, warn || "Расписание появится, когда бот его выдаст", Font.systemFont(11), warn ? COLORS.accent : COLORS.dim, 2);
-    w.refreshAfterDate = new Date(Date.now() + 60 * 60 * 1000);
+    txt(w, "Отдыхай 😌", Font.boldRoundedSystemFont(24), COLORS.text);
+    w.addSpacer(2);
+    txt(w, warn || "Новые пары появятся, когда бот их выдаст", Font.mediumRoundedSystemFont(11), warn ? COLORS.accent : COLORS.dim, 2);
+    w.refreshAfterDate = new Date(Date.now() + 60 * 60000);
     return w;
   }
   const rest = list.slice(1).filter((l) => l.day === cur.day);
+  const after = list.find((l) => l.day !== cur.day);
 
   if (family === "small") {
     mainLesson(w, cur, now, true);
@@ -239,21 +304,23 @@ async function build() {
     const left = row.addStack();
     left.layoutVertically();
     mainLesson(left, cur, now, false);
-    row.addSpacer();
-    nextPanel(row, rest, warn);
+    row.addSpacer(10);
+    nextPanel(row, cur, rest, after, warn, now);
     if (family === "large") {
-      w.addSpacer(10);
-      if (cur.instead) txt(w, `🔄 замість: ${cur.instead}`, Font.mediumRoundedSystemFont(12), COLORS.replace);
-      if (cur.teacher) txt(w, `👤 ${cur.teacher}`, Font.mediumRoundedSystemFont(12), COLORS.dim);
-      const label = data.days[cur.day] && data.days[cur.day].label;
-      if (label) txt(w, `📅 ${label}`, Font.mediumRoundedSystemFont(12), COLORS.dim);
+      w.addSpacer(12);
+      const today = (data.days[cur.day] || {}).lessons || [];
+      dayList(w, cur.day, today, now, 5);
+      if (after && today.length <= 3) {
+        w.addSpacer(4);
+        dayList(w, after.day, (data.days[after.day] || {}).lessons || [], now, 5 - today.length + 1);
+      }
       w.addSpacer();
     }
   }
 
   // Refresh at the next change point (start or end of the current pair), at most in 30 min.
   const nextChange = cur.startD > now ? cur.startD : cur.endD;
-  w.refreshAfterDate = new Date(Math.min(nextChange.getTime() + 60000, Date.now() + 30 * 60000));
+  w.refreshAfterDate = new Date(Math.min(nextChange.getTime() + 30000, Date.now() + 30 * 60000));
   return w;
 }
 
