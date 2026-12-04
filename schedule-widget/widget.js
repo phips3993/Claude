@@ -323,7 +323,15 @@ async function build() {
     w.addSpacer();
     txt(w, "Отдыхай 😌", Font.boldRoundedSystemFont(24), COLORS.text);
     w.addSpacer(2);
-    txt(w, warn || "Новые пары появятся, когда бот их выдаст", Font.mediumRoundedSystemFont(11), warn ? COLORS.accent : COLORS.dim, 2);
+    // The bot only knows today and tomorrow, so on weekends Monday shows up on Sunday morning.
+    const tmr = new Date(now);
+    tmr.setDate(now.getDate() + 1);
+    const tKey = dayKey(tmr);
+    let hint = "Новые пары появятся, когда бот их выдаст";
+    if (data.days[tKey] && !(data.days[tKey].lessons || []).length) hint = "Завтра пар нет 🎉";
+    else if (now.getDay() === 6 || (now.getDay() === 0 && now.getHours() < 6))
+      hint = "Пары на понедельник появятся в воскресенье утром";
+    txt(w, warn || hint, Font.mediumRoundedSystemFont(11), warn ? COLORS.accent : COLORS.dim, 2);
     w.refreshAfterDate = new Date(Date.now() + 60 * 60000);
     return w;
   }
