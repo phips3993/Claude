@@ -141,13 +141,63 @@
    "label": "Неділя, Знаменник",
    "lessons": [],
    "empty": false
+  },
+  "2026-12-07": {
+   "label": "Понеділок, Чисельник",
+   "lessons": [
+    {
+     "n": 1,
+     "start": "08:00",
+     "end": "09:20",
+     "replacement": true,
+     "group": "K9-25-1",
+     "subject": "Конфліктологія",
+     "teacher": "Дирда В.О.",
+     "room": "403"
+    },
+    {
+     "n": 2,
+     "start": "09:30",
+     "end": "10:50",
+     "replacement": true,
+     "group": "K9-25-1",
+     "subject": "Фізична культура",
+     "teacher": "Мотайов М.М.",
+     "room": "С/З",
+     "instead": "Українська мова",
+     "room_planned": "414"
+    },
+    {
+     "n": 3,
+     "start": "11:10",
+     "end": "12:30",
+     "replacement": false,
+     "group": "K9-25-1",
+     "subject": "Математика",
+     "teacher": "Євдокимов І.В.",
+     "room": "404"
+    },
+    {
+     "n": 4,
+     "start": "12:40",
+     "end": "14:00",
+     "replacement": true,
+     "group": "K9-25-1",
+     "subject": "Українська література",
+     "teacher": "Коваленко В.І.",
+     "room": "414",
+     "instead": "Фізична культура",
+     "room_planned": "С/З"
+    }
+   ],
+   "empty": false
   }
  },
  "status": {
-  "checked": "2026-12-05T21:50+00:00",
+  "checked": "2026-12-06T04:07+00:00",
   "ok": true,
   "error": null,
-  "last_ok": "2026-12-05T21:50+00:00"
+  "last_ok": "2026-12-06T04:07+00:00"
  },
- "updated": "2026-12-05T21:50+00:00"
+ "updated": "2026-12-06T04:07+00:00"
 }
